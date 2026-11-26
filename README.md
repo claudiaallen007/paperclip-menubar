@@ -11,6 +11,10 @@ cd apps/paperclip-menubar
 swift run
 ```
 
+To use **Launch at login**, build an app bundle with `./build-app.sh`, move
+`Paperclip Menu Bar.app` to Applications, open it, and enable the setting.
+This launches the utility at login; use Start in the menu to start Paperclip.
+
 On first launch, open **Settings** and point **Paperclip repository** at this
 checkout if it was not detected automatically.
 

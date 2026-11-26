@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ServiceManagement
 
 @main
 struct PaperclipMenuBarApp: App {
@@ -107,11 +108,28 @@ private struct StatusMenu: View {
 
 private struct SettingsView: View {
     @ObservedObject var controller: PaperclipController
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
 
     var body: some View {
         Form {
             TextField("Paperclip repository", text: $controller.repositoryPath)
             TextField("Local URL", text: $controller.baseURLString)
+            Toggle("Launch at login", isOn: $launchAtLogin)
+                .onChange(of: launchAtLogin) { enabled in
+                    do {
+                        if enabled { try SMAppService.mainApp.register() }
+                        else { try SMAppService.mainApp.unregister() }
+                        loginError = nil
+                    } catch {
+                        loginError = error.localizedDescription
+                        launchAtLogin = SMAppService.mainApp.status == .enabled
+                    }
+                }
+            if let loginError { Text(loginError).foregroundStyle(.red) }
+            Text("Launch at login requires the packaged app. It opens the utility; it does not automatically start Paperclip.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text("The utility runs `pnpm dev:once` and `pnpm dev:stop` in this repository. Green means /api/health replied OK; amber means a Paperclip process is starting or not yet healthy; red means it is offline.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
