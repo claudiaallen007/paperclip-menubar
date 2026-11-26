@@ -1,0 +1,33 @@
+# PaperclipAI Menu Bar
+
+A native macOS menu-bar utility for a local Paperclip checkout. It shows the
+configured localhost URL, opens the board, and starts, stops, or restarts the
+repo's managed development instance.
+
+## Run
+
+```sh
+cd apps/paperclip-menubar
+swift run
+```
+
+On first launch, open **Settings** and point **Paperclip repository** at this
+checkout if it was not detected automatically.
+
+The utility uses the repository's existing lifecycle commands:
+
+- Start: `pnpm dev:once`
+- Stop: `pnpm dev:stop`
+- Restart: stop, then start
+
+It does not kill arbitrary listeners on port 3100. That keeps it constrained
+to Paperclip dev services registered for the selected repository.
+
+## RAG status
+
+- Green — `GET /api/health` returned `200` and a Paperclip version.
+- Amber — a Paperclip dev service is registered, but health has not passed
+  yet (for example during startup or after a failure).
+- Red — no healthy instance or registered Paperclip dev service was found.
+
+The default address is `http://localhost:3100`, configurable from Settings.
