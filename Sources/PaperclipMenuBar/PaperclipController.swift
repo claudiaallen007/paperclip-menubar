@@ -86,9 +86,9 @@ final class PaperclipController: ObservableObject {
             guard let self else { return }
             let response = await Self.checkHealth(at: self.baseURL)
             guard !Task.isCancelled else { return }
-            if let version = response.version {
+            if response.status == "ok" {
                 self.status = .healthy
-                self.version = version
+                self.version = response.version
                 self.actionMessage = nil
                 return
             }
@@ -141,7 +141,7 @@ final class PaperclipController: ObservableObject {
     private func waitForHealth() async {
         status = .starting
         for _ in 0..<30 {
-            if (await Self.checkHealth(at: baseURL)).version != nil { refresh(); return }
+            if (await Self.checkHealth(at: baseURL)).status == "ok" { refresh(); return }
             try? await Task.sleep(for: .seconds(1))
         }
         actionMessage = "Paperclip did not become healthy within 30 seconds. Check the repository's dev logs."
@@ -224,13 +224,14 @@ final class PaperclipController: ObservableObject {
         request.timeoutInterval = 2
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return HealthResponse(version: nil) }
-            return (try? JSONDecoder().decode(HealthResponse.self, from: data)) ?? HealthResponse(version: nil)
-        } catch { return HealthResponse(version: nil) }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return HealthResponse(status: nil, version: nil) }
+            return (try? JSONDecoder().decode(HealthResponse.self, from: data)) ?? HealthResponse(status: nil, version: nil)
+        } catch { return HealthResponse(status: nil, version: nil) }
     }
 }
 
 private struct HealthResponse: Decodable {
+    let status: String?
     let version: String?
 }
 

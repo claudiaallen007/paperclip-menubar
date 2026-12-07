@@ -94,7 +94,7 @@ private struct StatusMenu: View {
             Divider()
 
             HStack {
-                Button("Settings…") { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
+                Button("Settings…") { SettingsWindow.shared.show(controller: controller) }
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -106,6 +106,25 @@ private struct StatusMenu: View {
     }
 }
 
+@MainActor
+private final class SettingsWindow {
+    static let shared = SettingsWindow()
+    private var window: NSWindow?
+
+    func show(controller: PaperclipController) {
+        if window == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 320), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            window.title = "Paperclip Settings"
+            window.contentView = NSHostingView(rootView: SettingsView(controller: controller))
+            window.isReleasedWhenClosed = false
+            window.center()
+            self.window = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
 private struct SettingsView: View {
     @ObservedObject var controller: PaperclipController
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -114,6 +133,15 @@ private struct SettingsView: View {
     var body: some View {
         Form {
             TextField("Paperclip repository", text: $controller.repositoryPath)
+            Button("Choose repository folder…") {
+                let panel = NSOpenPanel()
+                panel.canChooseDirectories = true
+                panel.canChooseFiles = false
+                panel.allowsMultipleSelection = false
+                if panel.runModal() == .OK, let url = panel.url {
+                    controller.repositoryPath = url.path
+                }
+            }
             TextField("Local URL", text: $controller.baseURLString)
             Toggle("Launch at login", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { enabled in

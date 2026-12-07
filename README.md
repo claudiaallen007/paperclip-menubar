@@ -29,7 +29,7 @@ to Paperclip dev services registered for the selected repository.
 
 ## RAG status
 
-- Green — `GET /api/health` returned `200` and a Paperclip version.
+- Green — `GET /api/health` returned `200` with status `ok`.
 - Amber — a Paperclip dev service is registered, but health has not passed
   yet (for example during startup or after a failure).
 - Red — no healthy instance or registered Paperclip dev service was found.
