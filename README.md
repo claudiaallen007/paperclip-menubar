@@ -35,3 +35,9 @@ to Paperclip dev services registered for the selected repository.
 - Red — no healthy instance or registered Paperclip dev service was found.
 
 The default address is `http://localhost:3100`, configurable from Settings.
+
+Use **Check now** under GitHub updates to compare the running server's reported
+commit with the default branch of `paperclipai/paperclip` on GitHub. The check
+reports if the running commit is behind, ahead, or diverged; it does not update
+your checkout. It needs a healthy server that reports a commit and GitHub API
+access. Uncommitted local changes are not reflected in the comparison.

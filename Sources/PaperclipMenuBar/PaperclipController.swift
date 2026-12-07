@@ -48,6 +48,8 @@ final class PaperclipController: ObservableObject {
     @Published var isWorking = false
     @Published var repositoryPath: String
     @Published var baseURLString: String
+    @Published var updateMessage = "Update status not checked"
+    @Published var checkingUpdate = false
 
     private let defaults = UserDefaults.standard
     private let repositoryPathKey = "paperclipRepositoryPath"
@@ -78,6 +80,49 @@ final class PaperclipController: ObservableObject {
 
     func openPaperclip() {
         NSWorkspace.shared.open(baseURL)
+    }
+
+    func checkForUpdates() {
+        guard !checkingUpdate else { return }
+        checkingUpdate = true
+        updateMessage = "Checking GitHub…"
+        Task {
+            defer { checkingUpdate = false }
+            let health = await Self.checkHealth(at: baseURL)
+            guard health.status == "ok", let commit = health.commit,
+                  commit.range(of: "^[0-9a-fA-F]{7,40}$", options: .regularExpression) != nil else {
+                updateMessage = "Cannot check: the running server did not report its commit."
+                return
+            }
+            do {
+                let repo: GitHubRepository = try await Self.githubRequest("https://api.github.com/repos/paperclipai/paperclip")
+                guard let branch = repo.defaultBranch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+                    throw UpdateError.invalidResponse
+                }
+                let comparison: GitHubComparison = try await Self.githubRequest("https://api.github.com/repos/paperclipai/paperclip/compare/\(commit)...\(branch)")
+                switch comparison.status {
+                case "identical": updateMessage = "Up to date with GitHub (\(repo.defaultBranch))."
+                case "ahead": updateMessage = "Update available: \(comparison.aheadBy) commit(s) behind GitHub."
+                case "behind": updateMessage = "Running commit is ahead of GitHub's \(repo.defaultBranch)."
+                case "diverged": updateMessage = "Running commit differs from GitHub: \(comparison.aheadBy) commit(s) behind and \(comparison.behindBy) ahead."
+                default: updateMessage = "Could not determine update status."
+                }
+            } catch {
+                updateMessage = "Could not check GitHub: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private static func githubRequest<T: Decodable>(_ url: String) async throws -> T {
+        guard let url = URL(string: url) else { throw UpdateError.invalidResponse }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("PaperclipMenuBar", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw UpdateError.invalidResponse }
+        guard response.statusCode == 200 else { throw UpdateError.http(response.statusCode) }
+        return try JSONDecoder().decode(T.self, from: data)
     }
 
     func refresh() {
@@ -224,15 +269,39 @@ final class PaperclipController: ObservableObject {
         request.timeoutInterval = 2
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return HealthResponse(status: nil, version: nil) }
-            return (try? JSONDecoder().decode(HealthResponse.self, from: data)) ?? HealthResponse(status: nil, version: nil)
-        } catch { return HealthResponse(status: nil, version: nil) }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return HealthResponse(status: nil, version: nil, commit: nil) }
+            return (try? JSONDecoder().decode(HealthResponse.self, from: data)) ?? HealthResponse(status: nil, version: nil, commit: nil)
+        } catch { return HealthResponse(status: nil, version: nil, commit: nil) }
     }
 }
 
 private struct HealthResponse: Decodable {
     let status: String?
     let version: String?
+    let commit: String?
+}
+
+private struct GitHubRepository: Decodable {
+    let defaultBranch: String
+    enum CodingKeys: String, CodingKey { case defaultBranch = "default_branch" }
+}
+
+private struct GitHubComparison: Decodable {
+    let status: String
+    let aheadBy: Int
+    let behindBy: Int
+    enum CodingKeys: String, CodingKey { case status; case aheadBy = "ahead_by"; case behindBy = "behind_by" }
+}
+
+private enum UpdateError: LocalizedError {
+    case invalidResponse
+    case http(Int)
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: "Invalid GitHub response."
+        case let .http(status): "GitHub returned HTTP \(status); the commit may be unavailable or the rate limit reached."
+        }
+    }
 }
 
 private enum MenuBarError: LocalizedError {

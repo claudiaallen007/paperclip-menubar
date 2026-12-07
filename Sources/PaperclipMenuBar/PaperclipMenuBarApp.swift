@@ -74,6 +74,18 @@ private struct StatusMenu: View {
 
             Divider()
 
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("GitHub updates").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check now", action: controller.checkForUpdates)
+                        .disabled(controller.checkingUpdate)
+                }
+                Text(controller.updateMessage).font(.caption).fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider()
+
             HStack(spacing: 8) {
                 Button("Start", action: controller.start)
                     .disabled(controller.status == .healthy || controller.isWorking)
